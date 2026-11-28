@@ -1,18 +1,28 @@
 import { useState } from 'react';
+import type { Project } from '../types/entry';
 import { formatElapsed } from '../lib/dateUtils';
 
 interface StopEntryModalProps {
   elapsedSeconds: number;
+  projects: Project[];
+  defaultProjectId?: string;
   onCancel: () => void;
-  onConfirm: (title: string) => void;
+  onConfirm: (title: string, projectId: string | undefined) => void;
 }
 
-export default function StopEntryModal({ elapsedSeconds, onCancel, onConfirm }: StopEntryModalProps) {
+export default function StopEntryModal({
+  elapsedSeconds,
+  projects,
+  defaultProjectId,
+  onCancel,
+  onConfirm,
+}: StopEntryModalProps) {
   const [title, setTitle] = useState('');
+  const [projectId, setProjectId] = useState(defaultProjectId ?? '');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onConfirm(title);
+    onConfirm(title, projectId || undefined);
   };
 
   return (
@@ -22,7 +32,24 @@ export default function StopEntryModal({ elapsedSeconds, onCancel, onConfirm }: 
         <p className="mt-1 text-sm text-slate-500 dark:text-neutral-400">
           作業時間: <span className="font-mono font-semibold">{formatElapsed(elapsedSeconds)}</span>
         </p>
-        <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
+          {projects.length > 0 && (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium text-slate-600 dark:text-neutral-300">プロジェクト</span>
+              <select
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-neutral-700 dark:bg-black dark:text-neutral-100 dark:focus:ring-emerald-900"
+              >
+                <option value="">未選択（単発の作業）</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <input
             autoFocus
             type="text"

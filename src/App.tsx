@@ -5,6 +5,7 @@ import CalendarView from './components/CalendarView';
 import MonthlyBarChart from './components/MonthlyBarChart';
 import BottomNav, { type Tab } from './components/BottomNav';
 import ExpensesView from './components/ExpensesView';
+import ProjectsView from './components/ProjectsView';
 import SettingsPanel from './components/SettingsPanel';
 import LoginScreen from './components/LoginScreen';
 import FirebaseSetupNotice from './components/FirebaseSetupNotice';
@@ -13,6 +14,7 @@ import { useSettings } from './hooks/useSettings';
 import { useTimeEntries } from './hooks/useTimeEntries';
 import { useExpenseEntries } from './hooks/useExpenseEntries';
 import { useRaceWorkEntries } from './hooks/useRaceWorkEntries';
+import { useProjects } from './hooks/useProjects';
 
 interface AuthedAppProps {
   user: User;
@@ -21,6 +23,7 @@ interface AuthedAppProps {
 
 function AuthedApp({ user, onSignOut }: AuthedAppProps) {
   const [tab, setTab] = useState<Tab>('timer');
+  const [lastProjectId, setLastProjectId] = useState<string | undefined>(undefined);
   const { settings, setSettings } = useSettings(user.uid);
   const {
     entries,
@@ -48,6 +51,12 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
     updateRaceWork,
     deleteRaceWork,
   } = useRaceWorkEntries(user);
+  const { projects, addProject, updateProject, deleteProject } = useProjects(user);
+
+  const handleFinish = async (title: string, projectId: string | undefined) => {
+    await finish(title, projectId);
+    if (projectId) setLastProjectId(projectId);
+  };
 
   return (
     <div className="mx-auto flex min-h-svh max-w-2xl flex-col bg-slate-50 dark:bg-black">
@@ -79,16 +88,19 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
           {tab === 'timer' && (
             <Timer
               runningTimer={runningTimer}
+              projects={projects}
+              defaultProjectId={lastProjectId}
               onStart={start}
               onPause={pause}
               onResume={resume}
-              onFinish={finish}
+              onFinish={handleFinish}
               onCancel={cancel}
             />
           )}
           {tab === 'calendar' && (
             <CalendarView
               entriesByDate={entriesByDate}
+              projects={projects}
               onDeleteEntry={deleteEntry}
               onUpdateEntry={updateEntry}
             />
@@ -104,6 +116,15 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
               onAddRaceWork={addRaceWork}
               onUpdateRaceWork={updateRaceWork}
               onDeleteRaceWork={deleteRaceWork}
+            />
+          )}
+          {tab === 'projects' && (
+            <ProjectsView
+              projects={projects}
+              entries={entries}
+              onAddProject={addProject}
+              onUpdateProject={updateProject}
+              onDeleteProject={deleteProject}
             />
           )}
           {tab === 'settings' && (

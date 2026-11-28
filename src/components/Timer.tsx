@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react';
 import { MdPause, MdPlayArrow } from 'react-icons/md';
-import type { RunningTimer } from '../types/entry';
+import type { Project, RunningTimer } from '../types/entry';
 import { formatElapsed } from '../lib/dateUtils';
 import { getPausedMs, getWorkedMs } from '../lib/runningTimer';
 import StopEntryModal from './StopEntryModal';
 
 interface TimerProps {
   runningTimer: RunningTimer | null;
+  projects: Project[];
+  defaultProjectId?: string;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
-  onFinish: (title: string) => void | Promise<void>;
+  onFinish: (title: string, projectId: string | undefined) => void | Promise<void>;
   onCancel: () => void;
 }
 
-export default function Timer({ runningTimer, onStart, onPause, onResume, onFinish, onCancel }: TimerProps) {
+export default function Timer({
+  runningTimer,
+  projects,
+  defaultProjectId,
+  onStart,
+  onPause,
+  onResume,
+  onFinish,
+  onCancel,
+}: TimerProps) {
   const [now, setNow] = useState(() => Date.now());
   const [showStopModal, setShowStopModal] = useState(false);
 
@@ -32,9 +43,9 @@ export default function Timer({ runningTimer, onStart, onPause, onResume, onFini
   const elapsedSeconds = runningTimer ? Math.floor(getWorkedMs(runningTimer, now) / 1000) : 0;
   const pausedSeconds = runningTimer ? Math.floor(getPausedMs(runningTimer, now) / 1000) : 0;
 
-  const handleConfirmStop = async (title: string) => {
+  const handleConfirmStop = async (title: string, projectId: string | undefined) => {
     setShowStopModal(false);
-    await onFinish(title);
+    await onFinish(title, projectId);
   };
 
   return (
@@ -106,6 +117,8 @@ export default function Timer({ runningTimer, onStart, onPause, onResume, onFini
       {showStopModal && (
         <StopEntryModal
           elapsedSeconds={elapsedSeconds}
+          projects={projects}
+          defaultProjectId={defaultProjectId}
           onCancel={() => setShowStopModal(false)}
           onConfirm={handleConfirmStop}
         />

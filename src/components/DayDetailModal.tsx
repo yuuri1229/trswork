@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ja } from 'date-fns/locale';
-import type { TimeEntry } from '../types/entry';
+import type { Project, TimeEntry } from '../types/entry';
 import { formatMinutes } from '../lib/dateUtils';
 
 interface DayDetailModalProps {
   dateKey: string;
   entries: TimeEntry[];
+  projects: Project[];
   onClose: () => void;
   onDelete: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Pick<TimeEntry, 'title' | 'minutes'>>) => void;
 }
 
-export default function DayDetailModal({ dateKey, entries, onClose, onDelete, onUpdate }: DayDetailModalProps) {
+export default function DayDetailModal({ dateKey, entries, projects, onClose, onDelete, onUpdate }: DayDetailModalProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftMinutes, setDraftMinutes] = useState(0);
@@ -88,6 +89,20 @@ export default function DayDetailModal({ dateKey, entries, onClose, onDelete, on
               ) : (
                 <div className="flex items-start justify-between gap-2">
                   <div>
+                    {entry.projectId &&
+                      (() => {
+                        const project = projects.find((p) => p.id === entry.projectId);
+                        if (!project) return null;
+                        return (
+                          <p className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-neutral-400">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: project.color }}
+                            />
+                            {project.name}
+                          </p>
+                        );
+                      })()}
                     <p className="text-sm font-medium text-slate-800 dark:text-neutral-100">{entry.title}</p>
                     <p className="text-xs text-slate-500 dark:text-neutral-400">
                       {format(parseISO(entry.startedAt), 'HH:mm')}〜{format(parseISO(entry.endedAt), 'HH:mm')} ・{' '}

@@ -1,13 +1,14 @@
 import type { IconType } from 'react-icons';
-import { MdBarChart, MdCalendarMonth, MdReceiptLong, MdSettings, MdTimer } from 'react-icons/md';
+import { MdBarChart, MdCalendarMonth, MdFolder, MdReceiptLong, MdSettings, MdTimer } from 'react-icons/md';
 
-export type Tab = 'timer' | 'calendar' | 'chart' | 'expenses' | 'settings';
+export type Tab = 'timer' | 'calendar' | 'chart' | 'expenses' | 'projects' | 'settings';
 
 const TABS: { id: Tab; label: string; Icon: IconType }[] = [
   { id: 'timer', label: 'タイマー', Icon: MdTimer },
   { id: 'calendar', label: 'カレンダー', Icon: MdCalendarMonth },
   { id: 'chart', label: 'グラフ', Icon: MdBarChart },
   { id: 'expenses', label: '経費', Icon: MdReceiptLong },
+  { id: 'projects', label: 'プロジェクト', Icon: MdFolder },
   { id: 'settings', label: '設定', Icon: MdSettings },
 ];
 

@@ -11,19 +11,20 @@ import {
   startOfWeek,
 } from 'date-fns';
 import { ja } from 'date-fns/locale';
-import type { TimeEntry } from '../types/entry';
+import type { Project, TimeEntry } from '../types/entry';
 import { formatMinutes, toDateKey } from '../lib/dateUtils';
 import DayDetailModal from './DayDetailModal';
 
 interface CalendarViewProps {
   entriesByDate: Map<string, TimeEntry[]>;
+  projects: Project[];
   onDeleteEntry: (id: string) => void;
   onUpdateEntry: (id: string, patch: Partial<Pick<TimeEntry, 'title' | 'minutes'>>) => void;
 }
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
-export default function CalendarView({ entriesByDate, onDeleteEntry, onUpdateEntry }: CalendarViewProps) {
+export default function CalendarView({ entriesByDate, projects, onDeleteEntry, onUpdateEntry }: CalendarViewProps) {
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -116,6 +117,7 @@ export default function CalendarView({ entriesByDate, onDeleteEntry, onUpdateEnt
         <DayDetailModal
           dateKey={selectedDate}
           entries={selectedEntries}
+          projects={projects}
           onClose={() => setSelectedDate(null)}
           onDelete={onDeleteEntry}
           onUpdate={onUpdateEntry}

@@ -12,6 +12,8 @@ export interface TimeEntry {
   pausedMinutes?: number;
   /** Work content entered by the user when stopping the timer. */
   title: string;
+  /** Project this session belongs to, if any (id of a Project doc). */
+  projectId?: string;
 }
 
 export interface RunningTimer {
@@ -68,3 +70,20 @@ export interface RaceWorkEntry {
   /** days * RACE_WORK_DAILY_RATE, stored for easy display. */
   amount: number;
 }
+
+export interface Project {
+  id: string;
+  name: string;
+  /** One of PROJECT_COLORS. */
+  color: string;
+  createdAt: string;
+}
+
+export const PROJECT_COLORS = [
+  '#059669', // emerald
+  '#2563eb', // blue
+  '#d97706', // amber
+  '#db2777', // pink
+  '#7c3aed', // violet
+  '#0891b2', // cyan
+] as const;

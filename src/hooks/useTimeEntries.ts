@@ -48,7 +48,7 @@ export function useTimeEntries(user: User) {
   }, []);
 
   const finish = useCallback(
-    async (title: string) => {
+    async (title: string, projectId: string | undefined) => {
       if (!runningTimer || !db) return;
       const start = new Date(runningTimer.startedAt);
       // If finished while paused, the work actually ended when the pause began.
@@ -62,6 +62,7 @@ export function useTimeEntries(user: User) {
         minutes,
         ...(pausedMinutes > 0 && { pausedMinutes }),
         title: title.trim() || '(無題)',
+        ...(projectId && { projectId }),
       };
       await addDoc(collection(db, 'users', uid, 'entries'), entryData);
       setRunningTimer(null);
@@ -78,7 +79,7 @@ export function useTimeEntries(user: User) {
   );
 
   const updateEntry = useCallback(
-    async (id: string, patch: Partial<Pick<TimeEntry, 'title' | 'minutes'>>) => {
+    async (id: string, patch: Partial<Pick<TimeEntry, 'title' | 'minutes' | 'projectId'>>) => {
       if (!db) return;
       await updateDoc(doc(db, 'users', uid, 'entries', id), patch);
     },
