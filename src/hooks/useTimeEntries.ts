@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
-import type { RunningTimer, TimeEntry } from '../types/entry';
+import type { Project, RunningTimer, Settings, TimeEntry } from '../types/entry';
 import { db } from '../lib/firebase';
 import { loadRunningTimer, saveRunningTimer } from '../lib/storage';
 import { getPausedMs, getWorkedMs } from '../lib/runningTimer';
+import { syncEntryToSheets } from '../lib/sheetsSync';
 import { toDateKey } from '../lib/dateUtils';
 
-export function useTimeEntries(user: User) {
+export function useTimeEntries(
+  user: User,
+  projects: Project[],
+  settings: Settings,
+  reportRemainingRows: (n: number) => void,
+) {
   const uid = user.uid;
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [entriesLoaded, setEntriesLoaded] = useState(false);
   const [runningTimer, setRunningTimer] = useState<RunningTimer | null>(() => loadRunningTimer(uid));
+  const [syncStatus, setSyncStatus] = useState<Record<string, 'pending' | 'ok' | 'error'>>({});
 
   useEffect(() => {
     if (!db) return;
@@ -63,11 +70,39 @@ export function useTimeEntries(user: User) {
         ...(pausedMinutes > 0 && { pausedMinutes }),
         title: title.trim() || '(無題)',
         ...(projectId && { projectId }),
+        synced: false,
       };
-      await addDoc(collection(db, 'users', uid, 'entries'), entryData);
+      const docRef = await addDoc(collection(db, 'users', uid, 'entries'), entryData);
       setRunningTimer(null);
+
+      if (settings.autoSync && settings.sheetsWebAppUrl && settings.spreadsheetId) {
+        const entry: TimeEntry = { id: docRef.id, ...entryData };
+        setSyncStatus((prev) => ({ ...prev, [entry.id]: 'pending' }));
+        const result = await syncEntryToSheets(entry, projects, settings);
+        setSyncStatus((prev) => ({ ...prev, [entry.id]: result.ok ? 'ok' : 'error' }));
+        if (result.remainingRows !== undefined) reportRemainingRows(result.remainingRows);
+        if (result.ok) {
+          await updateDoc(doc(db, 'users', uid, 'entries', entry.id), { synced: true });
+        }
+      }
     },
-    [runningTimer, uid],
+    [runningTimer, projects, settings, uid, reportRemainingRows],
+  );
+
+  const retrySync = useCallback(
+    async (id: string) => {
+      if (!db) return;
+      const entry = entries.find((e) => e.id === id);
+      if (!entry) return;
+      setSyncStatus((prev) => ({ ...prev, [id]: 'pending' }));
+      const result = await syncEntryToSheets(entry, projects, settings);
+      setSyncStatus((prev) => ({ ...prev, [id]: result.ok ? 'ok' : 'error' }));
+      if (result.remainingRows !== undefined) reportRemainingRows(result.remainingRows);
+      if (result.ok) {
+        await updateDoc(doc(db, 'users', uid, 'entries', id), { synced: true });
+      }
+    },
+    [entries, projects, settings, uid, reportRemainingRows],
   );
 
   const deleteEntry = useCallback(
@@ -110,5 +145,7 @@ export function useTimeEntries(user: User) {
     finish,
     deleteEntry,
     updateEntry,
+    retrySync,
+    syncStatus,
   };
 }

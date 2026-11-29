@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
-import type { ExpenseEntry } from '../types/entry';
+import type { ExpenseEntry, Settings } from '../types/entry';
 import { db } from '../lib/firebase';
+import { syncExpenseToSheets } from '../lib/sheetsSync';
 
-export function useExpenseEntries(user: User) {
+export function useExpenseEntries(
+  user: User,
+  settings: Settings,
+  reportRemainingRows: (n: number) => void,
+) {
   const uid = user.uid;
   const [entries, setEntries] = useState<ExpenseEntry[]>([]);
+  const [syncStatus, setSyncStatus] = useState<Record<string, 'pending' | 'ok' | 'error'>>({});
 
   useEffect(() => {
     if (!db) return;
@@ -20,9 +26,37 @@ export function useExpenseEntries(user: User) {
   const addExpense = useCallback(
     async (input: { date: string; category: string; detail: string; amount: number }) => {
       if (!db) return;
-      await addDoc(collection(db, 'users', uid, 'expenses'), input);
+      const entryData: Omit<ExpenseEntry, 'id'> = { ...input, synced: false };
+      const docRef = await addDoc(collection(db, 'users', uid, 'expenses'), entryData);
+
+      if (settings.autoSync && settings.sheetsWebAppUrl && settings.spreadsheetId) {
+        const entry: ExpenseEntry = { id: docRef.id, ...entryData };
+        setSyncStatus((prev) => ({ ...prev, [entry.id]: 'pending' }));
+        const result = await syncExpenseToSheets(entry, settings);
+        setSyncStatus((prev) => ({ ...prev, [entry.id]: result.ok ? 'ok' : 'error' }));
+        if (result.remainingRows !== undefined) reportRemainingRows(result.remainingRows);
+        if (result.ok) {
+          await updateDoc(doc(db, 'users', uid, 'expenses', entry.id), { synced: true });
+        }
+      }
     },
-    [uid],
+    [settings, uid, reportRemainingRows],
+  );
+
+  const retrySync = useCallback(
+    async (id: string) => {
+      if (!db) return;
+      const entry = entries.find((e) => e.id === id);
+      if (!entry) return;
+      setSyncStatus((prev) => ({ ...prev, [id]: 'pending' }));
+      const result = await syncExpenseToSheets(entry, settings);
+      setSyncStatus((prev) => ({ ...prev, [id]: result.ok ? 'ok' : 'error' }));
+      if (result.remainingRows !== undefined) reportRemainingRows(result.remainingRows);
+      if (result.ok) {
+        await updateDoc(doc(db, 'users', uid, 'expenses', id), { synced: true });
+      }
+    },
+    [entries, settings, uid, reportRemainingRows],
   );
 
   const deleteExpense = useCallback(
@@ -52,5 +86,13 @@ export function useExpenseEntries(user: User) {
     return map;
   }, [entries]);
 
-  return { entries, entriesByMonth, addExpense, updateExpense, deleteExpense };
+  return {
+    entries,
+    entriesByMonth,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    retrySync,
+    syncStatus,
+  };
 }

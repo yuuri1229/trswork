@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { User } from 'firebase/auth';
 import Timer from './components/Timer';
 import CalendarView from './components/CalendarView';
@@ -6,7 +6,7 @@ import MonthlyBarChart from './components/MonthlyBarChart';
 import BottomNav, { type Tab } from './components/BottomNav';
 import ExpensesView from './components/ExpensesView';
 import ProjectsView from './components/ProjectsView';
-import SettingsPanel from './components/SettingsPanel';
+import SettingsPanel, { type UnsyncedItem } from './components/SettingsPanel';
 import LoginScreen from './components/LoginScreen';
 import FirebaseSetupNotice from './components/FirebaseSetupNotice';
 import { useAuth } from './hooks/useAuth';
@@ -15,6 +15,8 @@ import { useTimeEntries } from './hooks/useTimeEntries';
 import { useExpenseEntries } from './hooks/useExpenseEntries';
 import { useRaceWorkEntries } from './hooks/useRaceWorkEntries';
 import { useProjects } from './hooks/useProjects';
+import { checkSheetStatus } from './lib/sheetsSync';
+import { formatYen } from './lib/dateUtils';
 
 interface AuthedAppProps {
   user: User;
@@ -24,7 +26,9 @@ interface AuthedAppProps {
 function AuthedApp({ user, onSignOut }: AuthedAppProps) {
   const [tab, setTab] = useState<Tab>('timer');
   const [lastProjectId, setLastProjectId] = useState<string | undefined>(undefined);
+  const [remainingRows, setRemainingRows] = useState<number | null>(null);
   const { settings, setSettings } = useSettings(user.uid);
+  const { projects, addProject, updateProject, deleteProject } = useProjects(user);
   const {
     entries,
     entriesByDate,
@@ -38,25 +42,62 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
     finish,
     deleteEntry,
     updateEntry,
-  } = useTimeEntries(user);
+    retrySync: retryEntrySync,
+    syncStatus: entrySyncStatus,
+  } = useTimeEntries(user, projects, settings, setRemainingRows);
   const {
     entriesByMonth: expensesByMonth,
     addExpense,
     updateExpense,
     deleteExpense,
-  } = useExpenseEntries(user);
+    retrySync: retryExpenseSync,
+    syncStatus: expenseSyncStatus,
+  } = useExpenseEntries(user, settings, setRemainingRows);
   const {
     entriesByMonth: raceWorkByMonth,
     addRaceWork,
     updateRaceWork,
     deleteRaceWork,
-  } = useRaceWorkEntries(user);
-  const { projects, addProject, updateProject, deleteProject } = useProjects(user);
+    retrySync: retryRaceWorkSync,
+    syncStatus: raceWorkSyncStatus,
+  } = useRaceWorkEntries(user, settings, setRemainingRows);
 
   const handleFinish = async (title: string, projectId: string | undefined) => {
     await finish(title, projectId);
     if (projectId) setLastProjectId(projectId);
   };
+
+  const handleCheckStatus = useCallback(async () => {
+    const result = await checkSheetStatus(settings);
+    if (result.remainingRows !== undefined) setRemainingRows(result.remainingRows);
+  }, [settings]);
+
+  const unsyncedItems: UnsyncedItem[] = [
+    ...entries
+      .filter((e) => !e.synced)
+      .map((e) => ({
+        id: `work:${e.id}`,
+        label: `${e.date} ・ ${e.title}`,
+        status: entrySyncStatus[e.id],
+        onRetry: () => retryEntrySync(e.id),
+      })),
+    ...[...expensesByMonth.values()].flat()
+      .filter((e) => !e.synced)
+      .map((e) => ({
+        id: `expense:${e.id}`,
+        label: `${e.date} ・ ${e.category} ・ ${formatYen(e.amount)}`,
+        status: expenseSyncStatus[e.id],
+        onRetry: () => retryExpenseSync(e.id),
+      })),
+    ...[...raceWorkByMonth.values()].flat()
+      .filter((e) => !e.synced)
+      .map((e) => ({
+        id: `race:${e.id}`,
+        label: `${e.date} ・ ${e.eventName} ・ ${e.days}日`,
+        status: raceWorkSyncStatus[e.id],
+        onRetry: () => retryRaceWorkSync(e.id),
+      })),
+  ];
 
   return (
     <div className="mx-auto flex min-h-svh max-w-2xl flex-col bg-slate-50 dark:bg-black">
@@ -128,7 +169,13 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
             />
           )}
           {tab === 'settings' && (
-            <SettingsPanel settings={settings} onChange={setSettings} />
+            <SettingsPanel
+              settings={settings}
+              onChange={setSettings}
+              unsyncedItems={unsyncedItems}
+              remainingRows={remainingRows}
+              onCheckStatus={handleCheckStatus}
+            />
           )}
         </div>
       </main>

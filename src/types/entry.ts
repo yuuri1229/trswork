@@ -14,6 +14,8 @@ export interface TimeEntry {
   title: string;
   /** Project this session belongs to, if any (id of a Project doc). */
   projectId?: string;
+  /** Whether this entry has been synced to Google Sheets. */
+  synced?: boolean;
 }
 
 export interface RunningTimer {
@@ -26,10 +28,18 @@ export interface RunningTimer {
 
 export interface Settings {
   workerName: string;
+  sheetsWebAppUrl: string;
+  spreadsheetId: string;
+  sheetsSharedSecret: string;
+  autoSync: boolean;
 }
 
 export const defaultSettings: Settings = {
   workerName: '',
+  sheetsWebAppUrl: '',
+  spreadsheetId: '',
+  sheetsSharedSecret: '',
+  autoSync: false,
 };
 
 export interface ExpenseEntry {
@@ -42,6 +52,8 @@ export interface ExpenseEntry {
   detail: string;
   /** 料金 (amount in yen). */
   amount: number;
+  /** Whether this entry has been synced to Google Sheets. */
+  synced?: boolean;
 }
 
 export const EXPENSE_CATEGORIES = [
@@ -69,6 +81,8 @@ export interface RaceWorkEntry {
   days: number;
   /** days * RACE_WORK_DAILY_RATE, stored for easy display. */
   amount: number;
+  /** Whether this entry has been synced to Google Sheets. */
+  synced?: boolean;
 }
 
 export interface Project {

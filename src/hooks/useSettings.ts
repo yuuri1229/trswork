@@ -10,10 +10,9 @@ export function useSettings(uid: string) {
     if (!db) return;
     const settingsRef = doc(db, 'users', uid, 'settings', 'main');
     const unsubscribe = onSnapshot(settingsRef, (snap) => {
-      // Pick known fields only, so leftovers from the removed Sheets integration
-      // (URL / shared secret) are dropped from state and from the doc on the next save.
+      // Merge over defaults so new fields (and any since-removed ones) degrade gracefully.
       const data = snap.exists() ? (snap.data() as Partial<Settings>) : {};
-      setSettingsState({ workerName: data.workerName ?? defaultSettings.workerName });
+      setSettingsState({ ...defaultSettings, ...data });
     });
     return unsubscribe;
   }, [uid]);
