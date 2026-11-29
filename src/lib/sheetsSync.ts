@@ -8,7 +8,7 @@ export interface SyncResult {
 }
 
 type SyncPayload =
-  | { action: 'sync'; type: 'work'; date: string; title: string; minutes: number }
+  | { action: 'sync'; type: 'work'; date: string; title: string; minutes: number; aggregate?: boolean }
   | { action: 'sync'; type: 'expense'; date: string; category: string; detail: string; amount: number }
   | { action: 'sync'; type: 'race'; date: string; eventName: string; days: number }
   | { action: 'status'; date: string };
@@ -49,10 +49,37 @@ async function callSheetsScript(payload: SyncPayload, settings: Settings): Promi
   }
 }
 
-export function syncEntryToSheets(entry: TimeEntry, projects: Project[], settings: Settings): Promise<SyncResult> {
+/**
+ * Syncs a time entry to the sheet. When the entry belongs to a project,
+ * `projectTotalMinutes` (the project's running total for that entry's month,
+ * including this entry) is written in place of the entry's own title/minutes,
+ * and the write updates that project's existing row for the month instead of
+ * appending a new one.
+ */
+export function syncEntryToSheets(
+  entry: TimeEntry,
+  projects: Project[],
+  settings: Settings,
+  projectTotalMinutes?: number,
+): Promise<SyncResult> {
   const project = entry.projectId ? projects.find((p) => p.id === entry.projectId) : undefined;
-  const title = project ? `[${project.name}] ${entry.title}` : entry.title;
-  return callSheetsScript({ action: 'sync', type: 'work', date: entry.date, title, minutes: entry.minutes }, settings);
+  if (project) {
+    return callSheetsScript(
+      {
+        action: 'sync',
+        type: 'work',
+        date: entry.date,
+        title: project.name,
+        minutes: projectTotalMinutes ?? entry.minutes,
+        aggregate: true,
+      },
+      settings,
+    );
+  }
+  return callSheetsScript(
+    { action: 'sync', type: 'work', date: entry.date, title: entry.title, minutes: entry.minutes },
+    settings,
+  );
 }
 
 export function syncExpenseToSheets(entry: ExpenseEntry, settings: Settings): Promise<SyncResult> {

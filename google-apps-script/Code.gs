@@ -16,7 +16,7 @@
  * fixed-size block of ROW_COUNT rows (already formatted/formula'd by hand):
  *
  *   B  日付       (day-of-month, e.g. 6)
- *   C  作業詳細   (work entries: project name + title; race entries: event name)
+ *   C  作業詳細   (work entries: project name, or title if no project; race entries: event name)
  *   D  作業時間（分）
  *   E  レース作業（日）  — day count for race-work entries
  *   G  経費       — expense category (科目)
@@ -27,6 +27,12 @@
  * never inserted (so existing formulas below the block are never shifted).
  * When the block fills up, writes fail with a clear error asking the sheet
  * owner to extend ROW_COUNT (and the formatted range) in the spreadsheet.
+ *
+ * Work entries tagged with a project (`aggregate: true` in the payload) are
+ * the one exception: instead of appending a new row per session, they
+ * update that project's existing row for the month (matched by the project
+ * name already written in column C) with the project's new running total,
+ * so repeated work on the same project collapses into a single row.
  */
 
 // ---- Configuration -------------------------------------------------------
@@ -76,7 +82,17 @@ function doPost(e) {
       return jsonResponse({ ok: true, sheet: sheet.getName(), remainingRows: countRemainingRows(sheet) });
     }
 
-    const targetRow = findNextEmptyRow(sheet);
+    const type = payload.type || 'work';
+
+    let targetRow = null;
+    let isExistingRow = false;
+    if (type === 'work' && payload.aggregate) {
+      targetRow = findRowByDetail(sheet, payload.title);
+      isExistingRow = targetRow !== null;
+    }
+    if (targetRow === null) {
+      targetRow = findNextEmptyRow(sheet);
+    }
     if (targetRow === null) {
       return jsonResponse({
         ok: false,
@@ -84,10 +100,11 @@ function doPost(e) {
       });
     }
 
-    const dayOfMonth = Number(date.split('-')[2]);
-    sheet.getRange(`${DATE_COL}${targetRow}`).setValue(dayOfMonth);
+    if (!isExistingRow) {
+      const dayOfMonth = Number(date.split('-')[2]);
+      sheet.getRange(`${DATE_COL}${targetRow}`).setValue(dayOfMonth);
+    }
 
-    const type = payload.type || 'work';
     if (type === 'expense') {
       sheet.getRange(`${EXPENSE_CATEGORY_COL}${targetRow}`).setValue(payload.category || '');
       sheet.getRange(`${EXPENSE_DETAIL_COL}${targetRow}`).setValue(payload.detail || '');
@@ -131,6 +148,17 @@ function isRowEmpty(sheet, row) {
 function findNextEmptyRow(sheet) {
   for (let row = FIRST_DATA_ROW; row < FIRST_DATA_ROW + ROW_COUNT; row++) {
     if (isRowEmpty(sheet, row)) return row;
+  }
+  return null;
+}
+
+/** Finds a row whose DETAIL_COL exactly matches detailText (trimmed), or null. */
+function findRowByDetail(sheet, detailText) {
+  const text = String(detailText || '').trim();
+  if (!text) return null;
+  for (let row = FIRST_DATA_ROW; row < FIRST_DATA_ROW + ROW_COUNT; row++) {
+    const value = sheet.getRange(`${DETAIL_COL}${row}`).getValue();
+    if (String(value).trim() === text) return row;
   }
   return null;
 }

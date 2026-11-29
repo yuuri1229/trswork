@@ -8,6 +8,15 @@ import { getPausedMs, getWorkedMs } from '../lib/runningTimer';
 import { syncEntryToSheets } from '../lib/sheetsSync';
 import { toDateKey } from '../lib/dateUtils';
 
+/** Sum of minutes already logged for a project in the same month as `date`, plus `extra`. */
+function projectMonthMinutes(entries: TimeEntry[], projectId: string, date: string, extra = 0): number {
+  const month = date.slice(0, 7);
+  return entries.reduce(
+    (sum, e) => (e.projectId === projectId && e.date.slice(0, 7) === month ? sum + e.minutes : sum),
+    extra,
+  );
+}
+
 export function useTimeEntries(
   user: User,
   projects: Project[],
@@ -78,7 +87,8 @@ export function useTimeEntries(
       if (settings.autoSync && settings.sheetsWebAppUrl && settings.spreadsheetId) {
         const entry: TimeEntry = { id: docRef.id, ...entryData };
         setSyncStatus((prev) => ({ ...prev, [entry.id]: 'pending' }));
-        const result = await syncEntryToSheets(entry, projects, settings);
+        const projectTotalMinutes = projectId ? projectMonthMinutes(entries, projectId, entry.date, entry.minutes) : undefined;
+        const result = await syncEntryToSheets(entry, projects, settings, projectTotalMinutes);
         setSyncStatus((prev) => ({ ...prev, [entry.id]: result.ok ? 'ok' : 'error' }));
         if (result.remainingRows !== undefined) reportRemainingRows(result.remainingRows);
         if (result.ok) {
@@ -86,7 +96,7 @@ export function useTimeEntries(
         }
       }
     },
-    [runningTimer, projects, settings, uid, reportRemainingRows],
+    [runningTimer, entries, projects, settings, uid, reportRemainingRows],
   );
 
   const retrySync = useCallback(
@@ -95,7 +105,10 @@ export function useTimeEntries(
       const entry = entries.find((e) => e.id === id);
       if (!entry) return;
       setSyncStatus((prev) => ({ ...prev, [id]: 'pending' }));
-      const result = await syncEntryToSheets(entry, projects, settings);
+      const projectTotalMinutes = entry.projectId
+        ? projectMonthMinutes(entries, entry.projectId, entry.date)
+        : undefined;
+      const result = await syncEntryToSheets(entry, projects, settings, projectTotalMinutes);
       setSyncStatus((prev) => ({ ...prev, [id]: result.ok ? 'ok' : 'error' }));
       if (result.remainingRows !== undefined) reportRemainingRows(result.remainingRows);
       if (result.ok) {
