@@ -27,6 +27,7 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
   const [tab, setTab] = useState<Tab>('timer');
   const [lastProjectId, setLastProjectId] = useState<string | undefined>(undefined);
   const [remainingRows, setRemainingRows] = useState<number | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const { settings, setSettings } = useSettings(user.uid);
   const { projects, addProject, updateProject, deleteProject } = useProjects(user);
   const {
@@ -70,6 +71,7 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
   const handleCheckStatus = useCallback(async () => {
     const result = await checkSheetStatus(settings);
     if (result.remainingRows !== undefined) setRemainingRows(result.remainingRows);
+    setStatusError(result.ok ? null : result.error ?? '確認に失敗しました。');
   }, [settings]);
 
   const unsyncedItems: UnsyncedItem[] = [
@@ -174,6 +176,7 @@ function AuthedApp({ user, onSignOut }: AuthedAppProps) {
               onChange={setSettings}
               unsyncedItems={unsyncedItems}
               remainingRows={remainingRows}
+              statusError={statusError}
               onCheckStatus={handleCheckStatus}
             />
           )}

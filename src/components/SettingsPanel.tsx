@@ -13,12 +13,20 @@ interface SettingsPanelProps {
   onChange: (settings: Settings) => Promise<void>;
   unsyncedItems: UnsyncedItem[];
   remainingRows: number | null;
+  statusError: string | null;
   onCheckStatus: () => Promise<void>;
 }
 
 const LOW_ROWS_THRESHOLD = 5;
 
-export default function SettingsPanel({ settings, onChange, unsyncedItems, remainingRows, onCheckStatus }: SettingsPanelProps) {
+export default function SettingsPanel({
+  settings,
+  onChange,
+  unsyncedItems,
+  remainingRows,
+  statusError,
+  onCheckStatus,
+}: SettingsPanelProps) {
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -129,6 +137,11 @@ export default function SettingsPanel({ settings, onChange, unsyncedItems, remai
           {remainingRows !== null && remainingRows <= LOW_ROWS_THRESHOLD && (
             <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950 dark:text-rose-300">
               ⚠ 今月のシートの空き行があと{remainingRows}行です。シート側で行数を増やしてください。
+            </p>
+          )}
+          {statusError && (
+            <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+              ⚠ 確認に失敗しました：{statusError}
             </p>
           )}
         </div>

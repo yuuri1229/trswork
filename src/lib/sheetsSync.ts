@@ -37,9 +37,17 @@ async function callSheetsScript(payload: SyncPayload, settings: Settings): Promi
     if (!response.ok) {
       return { ok: false, error: `HTTP ${response.status}` };
     }
-    const data = (await response.json().catch(() => null)) as
-      | { ok?: boolean; error?: string; remainingRows?: number }
-      | null;
+    const rawText = await response.text();
+    let data: { ok?: boolean; error?: string; remainingRows?: number } | null = null;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      // Not JSON — most likely Google's sign-in/authorization page instead of our script's output.
+      return {
+        ok: false,
+        error: 'スクリプトからの応答が想定外でした（URLの権限設定、または再承認が必要な可能性があります）。',
+      };
+    }
     if (data && data.ok === false) {
       return { ok: false, error: data.error ?? '書き込みに失敗しました。' };
     }
